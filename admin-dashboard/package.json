@@ -1,0 +1,11 @@
+{
+  "name": "imgntionadvnturs-admin-dashboard",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Separate Owner Admin Web Dashboard for imgntionadvnturs connected to Supabase",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/adminLogic.test.mjs"
+  }
+}

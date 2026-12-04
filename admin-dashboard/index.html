@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>imgntionadvnturs — Owner Admin Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Auth Gate Overlay (Displayed until OWNER_ADMIN authenticates via Supabase Auth) -->
+  <div id="auth-gate" class="auth-gate">
+    <div class="auth-card">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <div>
+          <h1>imgntionadvnturs</h1>
+          <small>Owner Admin Console • Supabase RBAC</small>
+        </div>
+      </div>
+
+      <p class="muted">
+        يتطلب الدخول حساب مسؤول بدور <code>OWNER_ADMIN</code> في Supabase. لا توجد أي كلمات مرور مخزنة في الواجهة.
+      </p>
+
+      <form id="supabase-config-form" class="stack-form">
+        <label>
+          <span>Supabase Project URL</span>
+          <input id="cfg-url" type="url" placeholder="https://your-project-ref.supabase.co" required />
+        </label>
+        <label>
+          <span>Supabase Publishable / Anon Key</span>
+          <input id="cfg-key" type="password" placeholder="sb_publishable_... or eyJ..." required />
+        </label>
+        <button type="submit" class="btn-secondary">حفظ إعدادات الاتصال</button>
+      </form>
+
+      <hr class="divider" />
+
+      <form id="admin-login-form" class="stack-form">
+        <label>
+          <span>البريد الإلكتروني للمالك (Admin Email)</span>
+          <input id="login-email" type="email" placeholder="owner@example.com" required />
+        </label>
+        <label>
+          <span>كلمة المرور</span>
+          <input id="login-password" type="password" placeholder="••••••••" required />
+        </label>
+        <button id="login-submit-btn" type="submit" class="btn-primary">تسجيل الدخول الإداري</button>
+      </form>
+
+      <div id="auth-status-msg" class="status-banner hidden"></div>
+    </div>
+  </div>
+
+  <!-- Main Authenticated Admin Shell -->
+  <div id="admin-shell" class="shell hidden">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <div>
+          <h1>imgntionadvnturs</h1>
+          <small id="admin-identity-label">OWNER_ADMIN</small>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-section="overview">1. نظرة عامة</button>
+        <button class="nav-item" data-section="users">2. إدارة المستخدمين</button>
+        <button class="nav-item" data-section="novels">3. إدارة الروايات</button>
+        <button class="nav-item" data-section="chapters">4. الفصول وملفات PDF</button>
+        <button class="nav-item" data-section="currency">5. العملات والباقات</button>
+        <button class="nav-item" data-section="shop">6. إدارة المتجر والحقيبة</button>
+        <button class="nav-item" data-section="rewards">7. المكافآت والإنجازات</button>
+        <button class="nav-item" data-section="friends">8. الأصدقاء والدعوات</button>
+        <button class="nav-item" data-section="settings">9. إعدادات التطبيق</button>
+        <button class="nav-item" data-section="audit">10. سجلات التدقيق</button>
+      </nav>
+
+      <div class="security-box">
+        <strong>حماية الخادم (RLS + RPC)</strong>
+        <p id="connected-project-label">متصل بـ Supabase</p>
+        <button id="signout-btn" class="btn-secondary full-width">تسجيل الخروج</button>
+      </div>
+    </aside>
+
+    <main class="content">
+      <header class="topbar">
+        <div>
+          <h2 id="section-title">1. نظرة عامة</h2>
+          <p class="muted" id="topbar-subtitle">إحصائيات حية ومباشرة من قاعدة بيانات Supabase</p>
+        </div>
+        <div class="topbar-actions">
+          <button id="refresh-all-btn" class="btn-secondary">تحديث البيانات</button>
+          <button id="toggle-dir-btn" class="btn-secondary">RTL / LTR</button>
+        </div>
+      </header>
+
+      <div id="toast-banner" class="toast hidden"></div>
+
+      <!-- 1. Overview -->
+      <section id="section-overview" class="panel active">
+        <div id="overview-metrics" class="cards-grid"></div>
+        <div class="card">
+          <h3>أحدث معاملات العملات والألماس</h3>
+          <div id="overview-transactions-table" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- 2. Users -->
+      <section id="section-users" class="panel">
+        <div class="card">
+          <div class="card-header">
+            <h3>المستخدمون والمحافظ</h3>
+            <input id="user-search-input" class="search-input" type="search" placeholder="ابحث بالاسم أو معرّف المستخدم..." />
+          </div>
+          <div id="users-table" class="table-wrap"></div>
+        </div>
+
+        <div class="grid-two">
+          <div class="card">
+            <h3>منح / خصم يدوي للعملات أو الألماس</h3>
+            <form id="wallet-adjust-form" class="stack-form">
+              <label>
+                <span>معرّف المستخدم (UUID)</span>
+                <input id="adj-user-id" type="text" placeholder="اختر مستخدماً من الجدول أعلاه" required />
+              </label>
+              <label>
+                <span>نوع العملة</span>
+                <select id="adj-currency">
+                  <option value="COINS">Coins (العملات)</option>
+                  <option value="DIAMONDS">Diamonds (الألماس)</option>
+                </select>
+              </label>
+              <label>
+                <span>المبلغ (+ للمنح، - للخصم)</span>
+                <input id="adj-amount" type="number" placeholder="100" required />
+              </label>
+              <label>
+                <span>سبب العملية (إلزامي لسجل التدقيق)</span>
+                <input id="adj-reason" type="text" placeholder="تعويض / مكافأة إدارية" required />
+              </label>
+              <button type="submit" class="btn-primary">تنفيذ العملية وتسجيلها</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>سجل معاملات المستخدم المحدد</h3>
+            <div id="selected-user-transactions" class="table-wrap">
+              <p class="muted">انقر على "عرض السجل" بجانب أي مستخدم لعرض معاملاته.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Novels -->
+      <section id="section-novels" class="panel">
+        <div class="card">
+          <h3 id="novel-form-title">إضافة / تعديل رواية</h3>
+          <form id="novel-form" class="form-grid-3">
+            <input type="hidden" id="novel-id" />
+            <label><span>العنوان الأساسي *</span><input id="novel-title" required /></label>
+            <label><span>العنوان (عربي)</span><input id="novel-title-ar" /></label>
+            <label><span>Title (English)</span><input id="novel-title-en" /></label>
+            <label><span>Titre (Français)</span><input id="novel-title-fr" /></label>
+            <label><span>اسم الكاتب *</span><input id="novel-author" required /></label>
+            <label><span>التصنيف</span><input id="novel-genre" value="Drama" /></label>
+            <label>
+              <span>حالة الرواية</span>
+              <select id="novel-status">
+                <option value="ONGOING">ONGOING (مستمرة)</option>
+                <option value="COMPLETED">COMPLETED (مكتملة)</option>
+              </select>
+            </label>
+            <label>
+              <span>حالة النشر</span>
+              <select id="novel-pub-status">
+                <option value="DRAFT">DRAFT (مسودة)</option>
+                <option value="PUBLISHED">PUBLISHED (منشورة)</option>
+                <option value="ARCHIVED">ARCHIVED (مؤرشفة)</option>
+              </select>
+            </label>
+            <label><span>التقييم (0 - 5)</span><input id="novel-rating" type="number" step="0.1" min="0" max="5" value="4.5" /></label>
+            <label class="span-3"><span>الوصف *</span><textarea id="novel-desc" rows="2"></textarea></label>
+            <label class="span-2"><span>صورة الغلاف (رفع إلى novel-covers)</span><input id="novel-cover-file" type="file" accept="image/*" /></label>
+            <input type="hidden" id="novel-cover-path" />
+            <div class="checkbox-row span-3">
+              <label><input id="novel-featured" type="checkbox" /> مميزة (Featured)</label>
+              <label><input id="novel-recommended" type="checkbox" /> مقترحة (Recommended)</label>
+            </div>
+            <div class="actions-row span-3">
+              <button type="submit" class="btn-primary">حفظ الرواية</button>
+              <button type="button" id="novel-reset-btn" class="btn-secondary">تفريغ الحقول</button>
+            </div>
+          </form>
+        </div>
+        <div class="card">
+          <h3>قائمة الروايات في Supabase</h3>
+          <div id="novels-table" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- 4. Chapters & PDFs -->
+      <section id="section-chapters" class="panel">
+        <div class="card">
+          <h3>إضافة / تعديل فصل PDF</h3>
+          <form id="chapter-form" class="form-grid-3">
+            <input type="hidden" id="chapter-id" />
+            <label>
+              <span>الرواية *</span>
+              <select id="chapter-novel-id" required></select>
+            </label>
+            <label><span>رقم الفصل *</span><input id="chapter-number" type="number" min="1" value="1" required /></label>
+            <label><span>عنوان الفصل *</span><input id="chapter-title" required /></label>
+            <label><span>العنوان (عربي)</span><input id="chapter-title-ar" /></label>
+            <label><span>Title (English)</span><input id="chapter-title-en" /></label>
+            <label><span>Titre (Français)</span><input id="chapter-title-fr" /></label>
+            <label>
+              <span>نوع الوصول *</span>
+              <select id="chapter-access">
+                <option value="FREE">FREE (مجاني - حاوية عامة)</option>
+                <option value="PAID">PAID (مدفوع بالألماس - حاوية خاصة)</option>
+                <option value="LOCKED">LOCKED (مغلق - حاوية خاصة)</option>
+              </select>
+            </label>
+            <label><span>سعر الألماس</span><input id="chapter-price" type="number" min="0" value="0" /></label>
+            <label><span>عدد الصفحات</span><input id="chapter-pages" type="number" min="1" value="1" /></label>
+            <label>
+              <span>حالة النشر</span>
+              <select id="chapter-pub-status">
+                <option value="DRAFT">DRAFT</option>
+                <option value="PUBLISHED">PUBLISHED</option>
+                <option value="ARCHIVED">ARCHIVED</option>
+              </select>
+            </label>
+            <label class="span-2"><span>ملف PDF (يُرفع للحاوية المناسبة تلقائياً)</span><input id="chapter-pdf-file" type="file" accept="application/pdf" /></label>
+            <input type="hidden" id="chapter-pdf-path" />
+            <div class="actions-row span-3">
+              <button type="submit" class="btn-primary">حفظ الفصل ورفع PDF</button>
+              <button type="button" id="chapter-reset-btn" class="btn-secondary">تفريغ الحقول</button>
+            </div>
+          </form>
+        </div>
+        <div class="card">
+          <h3>الفصول المسجلة</h3>
+          <div id="chapters-table" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- 5. Currency & Diamond Packages -->
+      <section id="section-currency" class="panel">
+        <div class="card">
+          <div class="banner-note">
+            قاعدة الأمان: <strong>Coins</strong> و <strong>Diamonds</strong> مفصولان تماماً. الألماس لفتح الفصول المدفوعة فقط ولا يمكن تحويله أو إهداؤه بين المستخدمين.
+          </div>
+          <h3>إضافة / تعديل باقة ألماس (Diamond Packages)</h3>
+          <form id="diamond-pkg-form" class="form-grid-3">
+            <input type="hidden" id="pkg-id" />
+            <label><span>اسم الباقة (عربي) *</span><input id="pkg-title-ar" required /></label>
+            <label><span>Title (English) *</span><input id="pkg-title-en" required /></label>
+            <label><span>Titre (Français) *</span><input id="pkg-title-fr" required /></label>
+            <label><span>كمية الألماس *</span><input id="pkg-amount" type="number" min="1" required /></label>
+            <label><span>بونص إضافي</span><input id="pkg-bonus" type="number" min="0" value="0" /></label>
+            <label><span>السعر المعروض (مثال: $4.99)</span><input id="pkg-price" /></label>
+            <label><span>Store SKU</span><input id="pkg-sku" /></label>
+            <label class="checkbox-inline"><input id="pkg-active" type="checkbox" checked /> مفعّلة (Active)</label>
+            <div class="actions-row span-3">
+              <button type="submit" class="btn-primary">حفظ الباقة</button>
+              <button type="button" id="pkg-reset-btn" class="btn-secondary">جديد</button>
+            </div>
+          </form>
+          <div id="packages-table" class="table-wrap"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>كامل سجل العملات</h3>
+            <select id="tx-currency-filter" class="search-input">
+              <option value="ALL">الكل (Coins & Diamonds)</option>
+              <option value="COINS">Coins فقط</option>
+              <option value="DIAMONDS">Diamonds فقط</option>
+            </select>
+          </div>
+          <div id="currency-transactions-table" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- 6. Shop & Inventory -->
+      <section id="section-shop" class="panel">
+        <div class="card">
+          <h3>إضافة / تعديل منتج في المتجر</h3>
+          <form id="shop-form" class="form-grid-3">
+            <input type="hidden" id="shop-id" />
+            <label><span>Slug فريد *</span><input id="shop-slug" placeholder="crimson_frame" required /></label>
+            <label><span>الاسم (عربي) *</span><input id="shop-name-ar" required /></label>
+            <label><span>Name (English) *</span><input id="shop-name-en" required /></label>
+            <label><span>Nom (Français) *</span><input id="shop-name-fr" required /></label>
+            <label><span>الفئة</span><input id="shop-cat" value="Cosmetics" required /></label>
+            <label>
+              <span>نوع المنتج</span>
+              <select id="shop-type">
+                <option value="PERMANENT">PERMANENT (دائم)</option>
+                <option value="CONSUMABLE">CONSUMABLE (استهلاكي)</option>
+                <option value="TIME_LIMITED">TIME_LIMITED (مؤقت عند التفعيل)</option>
+              </select>
+            </label>
+            <label><span>سعر Coins</span><input id="shop-price" type="number" min="0" value="100" /></label>
+            <label><span>السعر قبل الخصم</span><input id="shop-orig-price" type="number" min="0" /></label>
+            <label><span>المدة عند التفعيل (دقائق)</span><input id="shop-duration" type="number" min="1" /></label>
+            <label><span>الكمية المحدودة (اختياري)</span><input id="shop-qty" type="number" min="0" /></label>
+            <label><span>رابط صورة المنتج</span><input id="shop-img-url" /></label>
+            <label><span>الوصف (عربي)</span><input id="shop-desc-ar" /></label>
+            <label><span>Description (English)</span><input id="shop-desc-en" /></label>
+            <label><span>Description (Français)</span><input id="shop-desc-fr" /></label>
+            <div class="checkbox-row span-3">
+              <label><input id="shop-bundle" type="checkbox" /> حزمة (Bundle)</label>
+              <label><input id="shop-free" type="checkbox" /> مجاني (Free)</label>
+              <label><input id="shop-active" type="checkbox" checked /> مفعل في المتجر</label>
+            </div>
+            <div class="actions-row span-3">
+              <button type="submit" class="btn-primary">حفظ المنتج</button>
+              <button type="button" id="shop-reset-btn" class="btn-secondary">جديد</button>
+            </div>
+          </form>
+        </div>
+        <div class="card">
+          <h3>منتجات المتجر الحالية</h3>
+          <div id="shop-table" class="table-wrap"></div>
+        </div>
+        <div class="card">
+          <h3>مقتنيات المستخدمين (User Inventory)</h3>
+          <div id="inventory-table" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- 7. Rewards & Achievements -->
+      <section id="section-rewards" class="panel">
+        <div class="card">
+          <h3>قواعد وتفعيل أنظمة المكافآت</h3>
+          <form id="rewards-config-form" class="form-grid-3">
+            <label class="checkbox-inline"><input id="rw-daily-enabled" type="checkbox" /> تفعيل مكافأة الدخول اليومي</label>
+            <label><span>قيمة مكافأة الدخول اليومي (Coins)</span><input id="rw-daily-amount" type="number" min="0" /></label>
+            <label class="checkbox-inline"><input id="rw-reading-enabled" type="checkbox" /> تفعيل مكافآت القراءة</label>
+            <label><span>مكافأة قراءة الفصل (Coins)</span><input id="rw-reading-amount" type="number" min="0" /></label>
+            <label class="checkbox-inline"><input id="rw-ach-enabled" type="checkbox" /> تفعيل الإنجازات</label>
+            <label class="checkbox-inline"><input id="rw-mini-enabled" type="checkbox" /> تفعيل الألعاب المصغرة</label>
+            <label><span>الحد اليومي للألعاب المصغرة (Coins)</span><input id="rw-mini-cap" type="number" min="0" /></label>
+            <div class="actions-row span-3">
+              <button type="submit" class="btn-primary">حفظ إعدادات المكافآت</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>إدارة الإنجازات (Achievements CRUD)</h3>
+          <form id="achievement-form" class="form-grid-3">
+            <input type="hidden" id="ach-id" />
+            <label><span>Code فريد *</span><input id="ach-code" placeholder="FIRST_CHAPTER" required /></label>
+            <label><span>العنوان (عربي) *</span><input id="ach-title-ar" required /></label>
+            <label><span>Title (English) *</span><input id="ach-title-en" required /></label>
+            <label><span>Titre (Français) *</span><input id="ach-title-fr" required /></label>
+            <label><span>مكافأة Coins</span><input id="ach-coins" type="number" min="0" value="50" /></label>
+            <label><span>القيمة المستهدفة</span><input id="ach-target-val" type="number" min="1" value="1" /></label>
+            <label class="checkbox-inline"><input id="ach-active" type="checkbox" checked /> مفعل</label>
+            <div class="actions-row span-3">
+              <button type="submit" class="btn-primary">حفظ الإنجاز</button>
+              <button type="button" id="ach-reset-btn" class="btn-secondary">جديد</button>
+            </div>
+          </form>
+          <div id="achievements-table" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- 8. Friends & Invitations -->
+      <section id="section-friends" class="panel">
+        <div class="card">
+          <h3>إعدادات دعوات واتساب ومكافآتها</h3>
+          <form id="invite-config-form" class="form-grid-3">
+            <label class="checkbox-inline"><input id="inv-enabled" type="checkbox" /> تفعيل نظام دعوات واتساب</label>
+            <label><span>مكافأة الدعوة المقبولة (Coins فقط)</span><input id="inv-reward-coins" type="number" min="0" /></label>
+            <div class="actions-row">
+              <button type="submit" class="btn-primary">حفظ إعدادات الدعوات</button>
+            </div>
+          </form>
+        </div>
+        <div class="grid-two">
+          <div class="card">
+            <h3>سجل الدعوات الشخصية (Invitations)</h3>
+            <div id="invitations-table" class="table-wrap"></div>
+          </div>
+          <div class="card">
+            <h3>الصداقات المؤكدة (Friendships)</h3>
+            <div id="friendships-table" class="table-wrap"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. Application Settings -->
+      <section id="section-settings" class="panel">
+        <div class="card">
+          <h3>إعدادات التطبيق والأنظمة العامة (app_settings)</h3>
+          <div class="actions-row">
+            <label class="checkbox-inline"><input id="setting-shop-enabled" type="checkbox" /> تفعيل نظام المتجر والحقيبة (shop_enabled)</label>
+            <button id="save-shop-flag-btn" class="btn-primary">حفظ حالة المتجر</button>
+          </div>
+          <div id="settings-table" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- 10. Audit Logs -->
+      <section id="section-audit" class="panel">
+        <div class="card">
+          <div class="card-header">
+            <h3>سجلات التدقيق الإداري (admin_audit_logs)</h3>
+            <input id="audit-filter-input" class="search-input" type="search" placeholder="تصفية حسب الإجراء أو الجدول..." />
+          </div>
+          <div id="audit-table" class="table-wrap"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="src/app.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "imgntionadvnturs",
+  "description": "Mobile novel-reading application with Supabase backend, PDF reader, themes, currencies, shop, and inventory",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

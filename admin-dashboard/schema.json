@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "2.1.0",
+  "appName": "imgntionadvnturs",
+  "backend": "Supabase PostgreSQL + Auth + Storage + Edge Functions",
+  "tables": [
+    "profiles",
+    "novels",
+    "chapters",
+    "user_reading_progress",
+    "user_bookmarks",
+    "user_wallets",
+    "currency_transactions",
+    "user_chapter_unlocks",
+    "shop_products",
+    "user_inventory",
+    "diamond_packages",
+    "achievements",
+    "user_achievements",
+    "daily_login_claims",
+    "reading_reward_claims",
+    "mini_game_sessions",
+    "friend_invitations",
+    "friendships",
+    "app_settings",
+    "admin_audit_logs"
+  ],
+  "storageBuckets": {
+    "novel-covers": "public-read, admin-write",
+    "chapter-pdfs-free": "public-read, admin-write",
+    "chapter-pdfs-paid": "private, signed-url-only via get-chapter-pdf-url Edge Function"
+  }
+}
